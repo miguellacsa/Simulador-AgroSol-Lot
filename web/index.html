@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#060D0B">
+  <title>AgroSol IoT · Riego solar inteligente</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23060D0B'/%3E%3Ccircle cx='16' cy='12' r='5' fill='%23E8B04B'/%3E%3Cpath d='M5 25h22M8 21h16M11 17h10' stroke='%237FB77E' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="l/uPlot.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">
+    { "imports": {
+        "three": "./l/three.module.js",
+        "three/addons/": "./l/"
+    } }
+  </script>
+  <script src="l/gsap.min.js"></script>
+  <script src="l/SplitText.min.js"></script>
+  <script src="l/CustomEase.min.js"></script>
+  <script src="l/uPlot.iife.min.js"></script>
+</head>
+<body>
+<!-- Iconos -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+    <symbol id="i-gota" viewBox="0 0 24 24"><path d="M12 3s6.5 7.2 6.5 11.6A6.5 6.5 0 0 1 5.5 14.6C5.5 10.2 12 3 12 3z"/></symbol>
+    <symbol id="i-hoja" viewBox="0 0 24 24"><path d="M5 19c0-8 5.5-13.5 15-14-.5 9.5-6 15-14 15M5 19l7-7"/></symbol>
+    <symbol id="i-nube" viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.2 3.2 0 0 0 7 18z"/></symbol>
+    <symbol id="i-motor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
+    <symbol id="i-cubo" viewBox="0 0 24 24"><path d="M12 2.8 20 7.3v9.4L12 21.2 4 16.7V7.3z M4 7.3l8 4.5 8-4.5M12 11.8v9.4"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></symbol>
+    <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="onda" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+    <symbol id="i-pantalla" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.5a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1.2"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-bateria" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3"/></symbol>
+    <symbol id="i-tanque" viewBox="0 0 24 24"><path d="M5 5h14v11a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M5 11c2.3 1.2 4.7 1.2 7 0s4.7-1.2 7 0"/></symbol>
+    <symbol id="i-pulso" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+    <symbol id="i-limpiar" viewBox="0 0 24 24"><path d="M4 20 15 9M14 4l6 6M12 6l6 6"/></symbol>
+    <symbol id="i-brujula" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3.5 22 20H2zM12 10v4.5M12 17.5h.01"/></symbol>
+  </defs>
+</svg>
+
+<!-- =========================================================
+     INICIO: vórtice + selector de modo
+     ========================================================= -->
+<section id="inicio" class="inicio" aria-label="Inicio">
+  <canvas id="lienzoVortice" class="lienzo-vortice" aria-hidden="true"></canvas>
+  <div class="inicio-velo" aria-hidden="true"></div>
+  <div class="inicio-contenido">
+    <p class="kicker" id="introKicker">Sistema autónomo de riego fotovoltaico · Telemetría IoT</p>
+    <h1 class="titulo" id="introTitulo"><span class="t-agro">AgroSol</span> <span class="t-iot">IoT</span></h1>
+    <p class="lema" id="introLema">Riega con el sol, controla desde tu celular</p>
+
+    <div class="acceso" id="introAcceso">
+      <button class="opcion" id="opSim" data-modo="sim">
+        <span class="op-icono oro"><svg><use href="#i-cubo"/></svg></span>
+        <span class="op-texto">
+          <span class="op-titulo">Modo simulación</span>
+          <span class="op-desc">Gemelo digital en 3D del sistema completo. No necesita hardware: ideal para ensayar el pitch.</span>
+        </span>
+        <span class="op-ir"><svg><use href="#i-flecha"/></svg></span>
+      </button>
+      <div class="opcion opcion-real" id="opReal">
+        <span class="op-icono cian"><svg><use href="#i-wifi"/></svg></span>
+        <span class="op-texto">
+          <span class="op-titulo">Conexión real · ESP32</span>
+          <span class="op-desc">Datos en vivo de la maqueta. Conéctate primero a la red <b>AgroSol-IoT</b>.</span>
+          <span class="op-ip">
+            <input id="inIp" spellcheck="false" aria-label="Dirección del ESP32" value="http://192.168.4.1">
+            <button class="op-entrar" id="btnReal">Conectar</button>
+          </span>
+          <span class="op-estado" id="estadoReal"></span>
+        </span>
+      </div>
+    </div>
+    <p class="pie-inicio" id="introPie">Feria de Emprendimiento, Innovación y Tecnología · UCV · Ingeniería Mecánica Eléctrica · Grupo 1</p>
+  </div>
+</section>
+<div id="destello" class="destello" aria-hidden="true"></div>
+
+<!-- =========================================================
+     DASHBOARD
+     ========================================================= -->
+<div id="app" class="app" hidden>
+  <canvas id="lienzoFondo" class="lienzo-fondo" aria-hidden="true"></canvas>
+
+  <aside class="lateral" id="lateral">
+    <div class="lat-marca">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="6.5" fill="var(--oro)"/><path d="M5 33h30M10 28h20M15 23h10" stroke="var(--verde)" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>AgroSol <em>IoT</em></span>
+    </div>
+    <nav class="lat-nav" id="nav">
+      <button data-vista="general" class="activo"><svg><use href="#i-inicio"/></svg><span>Panel general</span></button>
+      <button data-vista="energia"><svg><use href="#i-sol"/></svg><span>Energía solar</span></button>
+      <button data-vista="agua"><svg><use href="#i-gota"/></svg><span>Agua y riego</span></button>
+      <button data-vista="cultivos"><svg><use href="#i-hoja"/></svg><span>Cultivos y cámara</span></button>
+      <button data-vista="clima"><svg><use href="#i-nube"/></svg><span>Clima</span></button>
+      <button data-vista="bomba"><svg><use href="#i-motor"/></svg><span>Bomba y diagnóstico</span><i class="pastilla" id="navDiag" hidden>0</i></button>
+      <button data-vista="gemelo"><svg><use href="#i-cubo"/></svg><span>Simulación 3D</span><i class="nuevo">3D</i></button>
+      <button data-vista="dimensionar"><svg><use href="#i-calc"/></svg><span>Dimensionar</span></button>
+    </nav>
+    <div class="lat-modo" id="latModo">
+      <span class="lm-punto"></span>
+      <div><b id="latModoTitulo">Simulación</b><small id="latModoSub">Gemelo digital</small></div>
+      <button class="icono-btn" id="btnSalir" title="Volver al inicio" aria-label="Volver al inicio"><svg><use href="#i-salir"/></svg></button>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="superior">
+      <button class="icono-btn solo-movil" id="btnMenu" aria-label="Menú"><svg><use href="#i-menu"/></svg></button>
+      <div class="sup-titulo">
+        <h1 id="tituloVista">Panel general</h1>
+        <span id="subtituloVista">Todo el sistema de un vistazo</span>
+      </div>
+      <div class="sup-acciones">
+        <span class="chip-reloj" id="chipReloj"><b id="reloj">--:--</b><small id="relojSub">--</small></span>
+        <span class="chip-fuente" id="chipFuente"><i></i><span id="chipFuenteTxt">Simulación</span></span>
+        <button class="icono-btn" id="btnCampana" aria-label="Alertas"><svg><use href="#i-campana"/></svg><i class="pastilla" id="campanaN" hidden>0</i></button>
+        <button class="icono-btn" id="btnSonido" aria-label="Sonido"><svg><use href="#i-sonido"/></svg></button>
+        <button class="icono-btn" id="btnPantalla" aria-label="Pantalla completa"><svg><use href="#i-pantalla"/></svg></button>
+      </div>
+      <div class="panel-alertas" id="panelAlertas" hidden></div>
+    </header>
+
+    <main class="vistas">
+      <!-- ================= PANEL GENERAL ================= -->
+      <section class="vista activa" data-vista="general">
+        <div class="cta-sim">
+          <div>
+            <b>Funcionamiento del sistema en 3D</b>
+            <span>Panel, MPPT, bomba, tanque elevado y goteo, con los datos <span data-fuente-txt>simulados</span> en tiempo real.</span>
+          </div>
+          <button class="btn-oro" data-ir="gemelo"><svg><use href="#i-play"/></svg>Simular funcionamiento</button>
+        </div>
+
+        <div class="kpis">
+          <article class="kpi" data-tono="verde"><header><svg><use href="#i-hoja"/></svg><span>Salud del cultivo</span></header>
+            <b><span data-v="salud" data-d="0">—</span><small>%</small></b><em data-t="saludTxt">—</em><canvas class="chispa" data-serie="salud"></canvas></article>
+          <article class="kpi" data-tono="oro"><header><svg><use href="#i-sol"/></svg><span>Energía solar hoy</span></header>
+            <b><span data-v="panel.wh" data-d="1">—</span><small>Wh</small></b><em><span data-v="panel.p" data-d="1">—</span> W ahora</em><canvas class="chispa" data-serie="p"></canvas></article>
+          <article class="kpi" data-tono="cian"><header><svg><use href="#i-gota"/></svg><span>Agua bombeada hoy</span></header>
+            <b><span data-v="agua.litrosIn" data-d="1">—</span><small>L</small></b><em><span data-v="agua.caudal" data-d="2">—</span> L/min</em><canvas class="chispa" data-serie="q"></canvas></article>
+          <article class="kpi" data-tono="lima"><header><svg><use href="#i-bateria"/></svg><span>Batería LiFePO4</span></header>
+            <b><span data-v="bateria.soc" data-d="0">—</span><small>%</small></b><em data-t="batTxt">—</em><canvas class="chispa" data-serie="soc"></canvas></article>
+          <article class="kpi" data-tono="cian"><header><svg><use href="#i-tanque"/></svg><span>Tanque elevado</span></header>
+            <b><span data-v="agua.nivel" data-d="0">—</span><small>%</small></b><em data-t="tanqueTxt">—</em><canvas class="chispa" data-serie="nivel"></canvas></article>
+          <article class="kpi kpi-estado" data-tono="verde" id="kpiEstado"><header><svg><use href="#i-pulso"/></svg><span>Estado</span></header>
+            <b data-t="estadoCorto">—</b><em data-t="estadoLargo">—</em></article>
+        </div>
+
+        <div class="rejilla g-fila2">
+          <article class="tarjeta camara-tarjeta">
+            <header><h2><svg><use href="#i-cam"/></svg>Cámara de cultivo · CAM-01</h2><span class="en-vivo"><i></i>EN VIVO</span></header>
+            <div class="camara-marco" data-camara="general"></div>
+            <footer class="cam-pie"><span data-t="camInfo">Cama de cultivo · zonas 1 y 2</span><button class="btn-texto" data-ir="cultivos">Ver análisis <svg><use href="#i-flecha"/></svg></button></footer>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Análisis visual del cultivo</h2><span class="sutil">por color (ExG)</span></header>
+            <div class="analisis">
+              <div class="anillo" data-anillo="salud"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="an-fondo"/><circle cx="60" cy="60" r="50" class="an-valor"/></svg><b><span data-v="analisis.salud" data-d="0">—</span><small>%</small></b><span>salud visual</span></div>
+              <div class="an-detalle">
+                <b class="an-estado" data-t="analisisTxt">Analizando…</b>
+                <dl>
+                  <div><dt>Cobertura verde</dt><dd><span data-v="analisis.verde" data-d="0">—</span> %</dd></div>
+                  <div><dt>Amarillamiento</dt><dd><span data-v="analisis.amarillo" data-d="1">—</span> %</dd></div>
+                  <div><dt>Hoja vs. aire</dt><dd><span data-v="difHoja" data-d="1" data-signo>—</span> °C</dd></div>
+                  <div><dt>Humedad media</dt><dd><span data-v="humMedia" data-d="0">—</span> %</dd></div>
+                </dl>
+              </div>
+            </div>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Recomendaciones</h2><span class="sutil">reglas del sistema</span></header>
+            <ul class="recos" id="recos"></ul>
+          </article>
+        </div>
+
+        <div class="rejilla g-fila3">
+          <article class="tarjeta">
+            <header><h2>Tendencias</h2>
+              <div class="segmentos" id="segTend"><button class="activo" data-r="60">1 h</button><button data-r="360">6 h</button><button data-r="1440">24 h</button></div></header>
+            <div class="grafico" id="grafTend"></div>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Zonas de riego</h2><span class="sutil">válvulas D2 · sondas C3</span></header>
+            <div class="zonas" id="zonasGeneral"></div>
+            <div class="clima-mini">
+              <div><small>Clima del nodo</small><b><span data-v="clima.t" data-d="1">—</span> °C</b></div>
+              <div><small>Humedad aire</small><b class="cian"><span data-v="clima.hr" data-d="0">—</span> %</b></div>
+              <div><small>Presión</small><b><span data-v="clima.p" data-d="0">—</span> hPa</b></div>
+            </div>
+            <p class="nota">Riego estimado para hoy: <b><span data-v="clima.riegoHoy" data-d="1">—</span> L</b> (ETo <span data-v="clima.eto" data-d="1">—</span> mm)</p>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Alertas</h2><button class="btn-texto" data-ir="bomba">Ver todo <svg><use href="#i-flecha"/></svg></button></header>
+            <ul class="alertas" id="alertasGeneral"></ul>
+          </article>
+        </div>
+
+        <div class="tira">
+          <div><svg><use href="#i-sol"/></svg><b><span data-v="panel.v" data-d="1">—</span> V</b><small>voltaje del panel</small></div>
+          <div><svg><use href="#i-pulso"/></svg><b><span data-v="bomba.pwm" data-d="0">—</span> %</b><small>velocidad bomba (PWM)</small></div>
+          <div><svg><use href="#i-gota"/></svg><b>pH <span data-v="agua.ph" data-d="1">—</span></b><small>calidad del agua</small></div>
+          <div><svg><use href="#i-motor"/></svg><b><span data-v="bomba.temp" data-d="0">—</span> °C</b><small>temperatura motor</small></div>
+          <div><svg><use href="#i-tanque"/></svg><b><span data-v="agua.pozo" data-d="0">—</span> %</b><small>nivel del pozo</small></div>
+          <div><svg><use href="#i-wifi"/></svg><b data-t="conexTxt">—</b><small>conexión</small></div>
+        </div>
+      </section>
+
+      <!-- ================= ENERGÍA ================= -->
+      <section class="vista" data-vista="energia">
+        <div class="rejilla g-energia">
+          <article class="tarjeta">
+            <header><h2>Panel fotovoltaico · A1</h2><span class="sutil">20 W · Vmp 18.25 V</span></header>
+            <div class="medidor-grande" data-medidor="panel.p" data-max="22" data-color="oro">
+              <svg viewBox="0 0 240 150"><path class="m-fondo" d="M30 135 A90 90 0 0 1 210 135"/><path class="m-valor" d="M30 135 A90 90 0 0 1 210 135"/><path class="m-esperado" d="M30 135 A90 90 0 0 1 210 135"/></svg>
+              <div><b><span data-v="panel.p" data-d="1">—</span><small>W</small></b><span>esperado <span data-v="panel.pexp" data-d="1">—</span> W</span></div>
+            </div>
+            <dl class="datos-fila">
+              <div><dt>Voltaje</dt><dd><span data-v="panel.v" data-d="2">—</span> V</dd></div>
+              <div><dt>Corriente</dt><dd><span data-v="panel.i" data-d="2">—</span> A</dd></div>
+              <div><dt>Irradiancia</dt><dd><span data-v="sol.poa" data-d="0">—</span> W/m²</dd></div>
+              <div><dt>Pico de hoy</dt><dd><span data-v="panel.pico" data-d="1">—</span> W</dd></div>
+            </dl>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Flujo de energía · MPPT</h2><span class="sutil">A2 · EPEVER 10 A</span></header>
+            <div class="flujo" id="flujoEnergia">
+              <div class="f-nodo oro"><svg><use href="#i-sol"/></svg><b><span data-v="panel.p" data-d="1">—</span> W</b><small>Panel</small></div>
+              <div class="f-linea"><i></i></div>
+              <div class="f-nodo"><span class="f-mppt">MPPT</span><small>95 %</small></div>
+              <div class="f-ramas">
+                <div class="f-rama cian"><i></i><span><b><span data-v="bomba.p" data-d="1">—</span> W</b><small>Bomba D1</small></span></div>
+                <div class="f-rama lima"><i></i><span><b><span data-v="bateria.p" data-d="1" data-signo>—</span> W</b><small>Batería A3</small></span></div>
+                <div class="f-rama"><i></i><span><b>1.3 W</b><small>Control y sensores</small></span></div>
+              </div>
+            </div>
+            <div class="bateria-viz">
+              <div class="bat-cuerpo"><i data-w="bateria.soc"></i></div>
+              <div><b><span data-v="bateria.soc" data-d="0">—</span>%</b><small><span data-v="bateria.v" data-d="2">—</span> V · LiFePO4 12.8 V 6 Ah</small></div>
+            </div>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Orientación y limpieza</h2><span class="sutil">seguidor y limpiaparabrisas</span></header>
+            <div class="orientacion">
+              <div class="brujula"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="b-aro"/><text x="60" y="16">N</text><text x="106" y="64">E</text><text x="60" y="113">S</text><text x="12" y="64">O</text><g id="brujulaSol"><circle cx="60" cy="14" r="6" fill="var(--oro)"/></g><g id="brujulaPanel"><path d="M60 60 L60 24" stroke="var(--cian)" stroke-width="3" stroke-linecap="round"/></g></svg></div>
+              <dl class="datos-col">
+                <div><dt>Inclinación</dt><dd><span data-v="panel.inclinacion" data-d="0">—</span>°</dd></div>
+                <div><dt>Sol: elevación</dt><dd><span data-v="sol.elev" data-d="0">—</span>°</dd></div>
+                <div><dt>Sol: azimut</dt><dd><span data-v="sol.azim" data-d="0">—</span>°</dd></div>
+              </dl>
+            </div>
+            <label class="interruptor-fila"><span><b>Seguidor solar</b><small>el panel sigue al sol (servo + 2 LDR)</small></span><input type="checkbox" id="chkSeguidor" role="switch"><i></i></label>
+            <div class="suciedad">
+              <span><b>Suciedad estimada</b><small>compara la potencia medida con la esperada</small></span>
+              <div class="barra"><i data-w="suciedadPct"></i></div>
+              <button class="btn-borde" id="btnLimpiar"><svg><use href="#i-limpiar"/></svg><span>Limpiar panel</span></button>
+            </div>
+          </article>
+          <article class="tarjeta ancho">
+            <header><h2>Potencia medida vs. esperada</h2><span class="sutil">la diferencia revela suciedad o sombra</span></header>
+            <div class="grafico" id="grafEnergia"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= AGUA ================= -->
+      <section class="vista" data-vista="agua">
+        <div class="rejilla g-agua">
+          <article class="tarjeta">
+            <header><h2>Tanque elevado · D3</h2><span class="sutil">VL53L0X + flotadores C2</span></header>
+            <div class="tanque-viz">
+              <div class="tq"><div class="tq-agua" data-h="agua.nivel"><i></i></div><span class="tq-flot alta" data-on="agua.alta">alto</span><span class="tq-flot baja" data-on="agua.baja">bajo</span></div>
+              <div class="tq-datos">
+                <b><span data-v="agua.nivel" data-d="0">—</span><small>%</small></b>
+                <span><span data-v="agua.litros" data-d="2">—</span> L de 5 L</span>
+                <span class="sutil" data-t="llenoTxt">—</span>
+                <span class="sutil">Energía guardada: <b><span data-v="epot" data-d="1">—</span> J</b></span>
+              </div>
+            </div>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Caudal · C1</h2><span class="sutil">YF-S201 · 450 pulsos/L</span></header>
+            <div class="caudales">
+              <div><small>Entra al tanque</small><b class="cian"><span data-v="agua.caudal" data-d="2">—</span></b><span>L/min</span></div>
+              <div><small>Sale al goteo</small><b class="verde"><span data-v="agua.salida" data-d="2">—</span></b><span>L/min</span></div>
+            </div>
+            <dl class="datos-fila">
+              <div><dt>Entró hoy</dt><dd><span data-v="agua.litrosIn" data-d="1">—</span> L</dd></div>
+              <div><dt>Salió hoy</dt><dd><span data-v="agua.litrosOut" data-d="1">—</span> L</dd></div>
+              <div><dt>Pozo</dt><dd><span data-v="agua.pozo" data-d="0">—</span> %</dd></div>
+              <div><dt>pH</dt><dd><span data-v="agua.ph" data-d="2">—</span></dd></div>
+            </dl>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Control de la bomba</h2><span class="sutil">MOSFET HW-517 con PWM</span></header>
+            <div class="selector" id="selModo" role="radiogroup">
+              <i class="sel-desliz"></i>
+              <button data-m="auto">Automático</button><button data-m="on">Encender</button><button data-m="off">Apagar</button>
+            </div>
+            <p class="nota" data-t="modoAyuda">—</p>
+            <div class="zonas zonas-ctrl" id="zonasCtrl"></div>
+          </article>
+          <article class="tarjeta ancho">
+            <header><h2>Agua por hora</h2><span class="sutil">litros que entran al tanque y que salen por los goteros</span></header>
+            <div class="grafico" id="grafAgua"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= CULTIVOS ================= -->
+      <section class="vista" data-vista="cultivos">
+        <div class="rejilla g-cultivos">
+          <article class="tarjeta camara-grande">
+            <header><h2><svg><use href="#i-cam"/></svg>Cámara de cultivo · CAM-01</h2><span class="en-vivo"><i></i>EN VIVO</span></header>
+            <div class="camara-marco" data-camara="cultivos"></div>
+            <footer class="cam-pie"><span data-t="camInfo">—</span><label class="mini-check"><input type="checkbox" id="chkMascara"> Mostrar zonas analizadas</label></footer>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Salud por zona</h2></header>
+            <div class="zonas-salud" id="zonasSalud"></div>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Cómo se calcula</h2></header>
+            <p class="nota">La cámara (ESP32-CAM en modo real, cámara virtual en simulación) envía una imagen cada pocos segundos. El navegador cuenta los píxeles verdes con el índice <b>ExG = 2G − R − B</b> y los amarillentos (R ≥ G). Menos verde y más amarillo indican estrés hídrico o falta de nutrientes. La temperatura de la hoja (MLX90614) mayor que la del aire confirma estrés: la planta deja de transpirar.</p>
+            <p class="nota">Es un índice visual sencillo y explicable, no un diagnóstico de laboratorio.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= CLIMA ================= -->
+      <section class="vista" data-vista="clima">
+        <div class="rejilla g-clima">
+          <article class="kpi" data-tono="oro"><header><span>Temperatura del aire</span></header><b><span data-v="clima.t" data-d="1">—</span><small>°C</small></b><em>BME280 · C4</em></article>
+          <article class="kpi" data-tono="cian"><header><span>Humedad relativa</span></header><b><span data-v="clima.hr" data-d="0">—</span><small>%</small></b><em>BME280 · C4</em></article>
+          <article class="kpi" data-tono="violeta"><header><span>Presión</span></header><b><span data-v="clima.p" data-d="1">—</span><small>hPa</small></b><em>BME280 · C4</em></article>
+          <article class="kpi" data-tono="naranja"><header><span>Temperatura del suelo</span></header><b><span data-v="clima.tSuelo" data-d="1">—</span><small>°C</small></b><em>DS18B20 en la cama</em></article>
+          <article class="kpi" data-tono="verde"><header><span>Evapotranspiración hoy</span></header><b><span data-v="clima.eto" data-d="2">—</span><small>mm</small></b><em>Hargreaves-Samani</em></article>
+          <article class="kpi" data-tono="lima"><header><span>Riego estimado</span></header><b><span data-v="clima.riegoHoy" data-d="2">—</span><small>L</small></b><em>ETo × Kc × área</em></article>
+          <article class="tarjeta ancho">
+            <header><h2>Temperatura y humedad</h2><span class="sutil">con más calor y aire seco la planta transpira más: el sistema riega antes</span></header>
+            <div class="grafico" id="grafClima"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= BOMBA Y DIAGNÓSTICO ================= -->
+      <section class="vista" data-vista="bomba">
+        <div class="rejilla g-bomba">
+          <article class="tarjeta">
+            <header><h2>Motor de la bomba · D1</h2><span class="sutil">12 V sin escobillas</span></header>
+            <dl class="datos-fila d4">
+              <div><dt>Estado</dt><dd data-t="bombaTxt">—</dd></div>
+              <div><dt>PWM</dt><dd><span data-v="bomba.pwm" data-d="0">—</span> %</dd></div>
+              <div><dt>Corriente</dt><dd><span data-v="bomba.i" data-d="2">—</span> A</dd></div>
+              <div><dt>Potencia</dt><dd><span data-v="bomba.p" data-d="1">—</span> W</dd></div>
+              <div><dt>Temperatura</dt><dd><span data-v="bomba.temp" data-d="1">—</span> °C</dd></div>
+              <div><dt>Vibración RMS</dt><dd><span data-v="bomba.vib.rms" data-d="3">—</span> g</dd></div>
+              <div><dt>Arranques hoy</dt><dd><span data-v="bomba.ciclos" data-d="0">—</span></dd></div>
+              <div><dt>Energía usada</dt><dd><span data-v="bomba.wh" data-d="1">—</span> Wh</dd></div>
+            </dl>
+            <p class="nota">La velocidad se ajusta con PWM según la energía solar. El tacómetro no se usa: la bomba es sellada y sumergida; su velocidad se deduce del PWM y la corriente.</p>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Vibración X · Y · Z</h2><span class="sutil">MPU6050 en el soporte de la bomba</span></header>
+            <div class="grafico" id="grafVib"></div>
+          </article>
+          <article class="tarjeta ancho">
+            <header><h2>Autodiagnóstico</h2><span class="sutil">el sistema compara lo esperado con lo medido</span></header>
+            <ul class="alertas grande" id="alertasBomba"></ul>
+          </article>
+          <article class="tarjeta ancho solo-sim" id="tarjetaFallas">
+            <header><h2>Probar el autodiagnóstico</h2><span class="sutil">sólo en simulación: provoca una falla y mira cómo reacciona</span></header>
+            <div class="fallas" id="fallas">
+              <label><input type="checkbox" data-falla="suciedad"><span><b>Ensuciar el panel</b><small>polvo sobre el vidrio</small></span></label>
+              <label><input type="checkbox" data-falla="tomaSeca"><span><b>Bomba sin agua</b><small>la toma queda al aire</small></span></label>
+              <label><input type="checkbox" data-falla="obstruccion"><span><b>Obstruir la tubería</b><small>filtro tapado</small></span></label>
+              <label><input type="checkbox" data-falla="fuga"><span><b>Fuga en el tanque</b><small>pierde agua</small></span></label>
+              <label><input type="checkbox" data-falla="desbalance"><span><b>Desbalance del motor</b><small>vibración alta</small></span></label>
+              <label><input type="checkbox" data-falla="pozoSeco"><span><b>Secar el pozo</b><small>baja el nivel</small></span></label>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= GEMELO 3D ================= -->
+      <section class="vista vista-gemelo" data-vista="gemelo">
+        <div class="gemelo-marco" data-camara="gemelo">
+          <div class="hud hud-sup">
+            <div class="hud-grupo" id="hudCamaras">
+              <button class="activo" data-cam="orbital">Orbital</button><button data-cam="recorrido">Recorrido</button><button data-cam="panel">Panel</button><button data-cam="tablero">Tablero</button><button data-cam="tanque">Tanque</button><button data-cam="cultivo">Cultivo</button>
+            </div>
+            <label class="hud-check"><input type="checkbox" id="chkEtiquetas" checked> Códigos A1…E1</label>
+          </div>
+          <div class="hud hud-inf">
+            <div class="hud-estado"><span class="hs-punto" id="hudPunto"></span><div><b id="hudEstado">—</b><small id="hudDetalle">—</small></div></div>
+            <div class="hud-tiempo solo-sim">
+              <label>Hora <input type="range" id="rngHora" min="0" max="23.9" step="0.1"><b id="hudHora">--:--</b></label>
+              <div class="hud-grupo" id="hudVel"><button data-vel="1">×1</button><button data-vel="30" class="activo">×30</button><button data-vel="120">×120</button><button data-vel="600">×600</button></div>
+              <div class="hud-grupo" id="hudClima"><button data-c="soleado" class="activo">Soleado</button><button data-c="nublado">Nublado</button><button data-c="garua">Garúa</button></div>
+            </div>
+            <div class="hud-cifras">
+              <span><small>Panel</small><b><span data-v="panel.p" data-d="1">—</span> W</b></span>
+              <span><small>Caudal</small><b><span data-v="agua.caudal" data-d="2">—</span> L/min</b></span>
+              <span><small>Tanque</small><b><span data-v="agua.nivel" data-d="0">—</span> %</b></span>
+              <span><small>Batería</small><b><span data-v="bateria.soc" data-d="0">—</span> %</b></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= DIMENSIONAR ================= -->
+      <section class="vista" data-vista="dimensionar">
+        <div class="rejilla g-dim">
+          <article class="tarjeta">
+            <header><h2>Datos del terreno</h2><span class="sutil">Hazen-Williams · PVC C = 150</span></header>
+            <form id="formDim" class="form-dim">
+              <label>Altura a subir el agua <span><input type="number" step="any" min="0.1" name="h" value="8"> m</span></label>
+              <label>Agua necesaria por día <span><input type="number" step="any" min="1" name="q" value="2000"> L</span></label>
+              <label>Largo de tubería <span><input type="number" step="any" min="1" name="L" value="50"> m</span></label>
+              <label>Diámetro interno <span><input type="number" step="any" min="5" name="d" value="22.9"> mm</span></label>
+              <label>Horas solares pico <span><input type="number" step="any" min="1" max="8" name="hsp" value="4.5"> h</span></label>
+              <label>Eficiencia de la bomba <span><input type="number" step="any" min="0.1" max="0.9" name="eta" value="0.30"></span></label>
+              <button class="btn-oro" type="submit">Calcular</button>
+            </form>
+          </article>
+          <article class="tarjeta">
+            <header><h2>Resultado</h2></header>
+            <div class="dim-panel"><span>Panel comercial sugerido</span><b id="dPanel">—</b>
+              <div class="barra"><i id="dBarra"></i></div><small id="dNota">—</small></div>
+            <dl class="datos-fila d3">
+              <div><dt>Caudal de bombeo</dt><dd id="dCaudal">—</dd></div>
+              <div><dt>Pérdidas por fricción</dt><dd id="dHf">—</dd></div>
+              <div><dt>Altura dinámica total</dt><dd id="dAdt">—</dd></div>
+              <div><dt>Potencia hidráulica</dt><dd id="dPh">—</dd></div>
+              <div><dt>Potencia de la bomba</dt><dd id="dPb">—</dd></div>
+              <div><dt>Panel requerido</dt><dd id="dPr">—</dd></div>
+            </dl>
+            <p class="nota">Las horas solares pico de cada zona se consultan gratis en PVGIS.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="avisos" id="avisos" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
