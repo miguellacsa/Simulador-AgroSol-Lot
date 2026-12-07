@@ -1,4 +1,4 @@
-# AgroSol IoT v3.0 · Dashboard, gemelo digital 3D y firmware ESP32
+# AgroSol IoT v3.1 · Dashboard, gemelo digital 3D y firmware ESP32
 
 Un mismo tablero con dos modalidades, que se eligen en la pantalla de inicio:
 
@@ -86,6 +86,16 @@ Pines del documento del equipo (tabla maestra A1…E5) y sensores extra de la ho
 | Temperatura del motor | ✔ Incluido | 2.º DS18B20 pegado a la carcasa de la bomba |
 | Vibración X, Y, Z | ✔ Incluido | MPU6050 en el soporte de la bomba (no sumergido) |
 | Ver todas las variables y la carga de la batería 0–100 % | ✔ Incluido | Dashboard completo; la batería se estima por su voltaje (curva LiFePO4) |
+
+## 4.1 Motor y bomba con parámetros ajustables (v3.1)
+
+En **Bomba y diagnóstico → Motor y bomba** se pueden cambiar la potencia nominal del motor, su velocidad nominal, la velocidad de operación (PWM máximo), el diámetro del impulsor y el diámetro de la manguera. El simulador recalcula con `web/js/motorbomba.js`:
+
+- **Motor CC:** V = E + I·Ra, E = kΦ·ω, T = kΦ·I. Ra y kΦ salen de la potencia y la velocidad nominales.
+- **Bomba centrífuga (leyes de afinidad):** H0 ∝ (ωD)², Qmax ∝ ωD³, H(Q) = H0·[1 − (Q/Qmax)²].
+- **Sistema:** Hest + Hazen-Williams + pérdidas menores. El punto de operación es el cruce de ambas curvas, y la velocidad sale del equilibrio entre el par del motor y el par de la bomba.
+
+Con eso cambian solos el caudal, la presión, la corriente, la potencia, las eficiencias, la energía por litro, la temperatura del motor y la vibración. Si la velocidad no alcanza la altura del tanque, aparece la falla «La bomba no alcanza la altura». Con el ESP32 real, el mismo modelo estima rpm, par y presión a partir del PWM, la corriente del INA219 y el caudalímetro. Los valores elegidos se guardan en el navegador.
 
 ## 5. Calibrar (al inicio de `src/main.cpp`)
 
