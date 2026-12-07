@@ -777,7 +777,7 @@ export class Gemelo {
     /* Etiquetas con valores vivos */
     if (!this._etqT || ahora - this._etqT > 500) {
       this._etqT = ahora;
-      const v = { A1: `${(e.panel?.p ?? 0).toFixed(1)} W`, A3: e.bateria?.soc != null ? `${e.bateria.soc.toFixed(0)} %` : "", C1: `${q.toFixed(2)} L/min`, D3: `${(e.agua?.nivel ?? 0).toFixed(0)} %`, D1: on ? `${(e.bomba?.pwm ?? 0).toFixed(0)} % PWM` : "apagada", C3: e.zonas ? e.zonas.map((z) => z.humedad?.toFixed(0) + "%").join(" · ") : "", C4: e.clima?.t != null ? `${e.clima.t.toFixed(1)} °C · ${e.clima.hr.toFixed(0)} %` : "", D2: e.zonas ? e.zonas.map((z) => (z.valvula ? "abierta" : "cerrada")).join(" · ") : "" };
+      const v = { A1: `${(e.panel?.p ?? 0).toFixed(1)} W`, A3: e.bateria?.soc != null ? `${e.bateria.soc.toFixed(0)} %` : "", C1: `${q.toFixed(2)} L/min`, D3: `${(e.agua?.nivel ?? 0).toFixed(0)} %`, D1: on ? `${(e.bomba?.rpm ?? 0).toFixed(0)} rpm · ${(e.agua?.presion ?? 0).toFixed(0)} kPa` : "apagada", C3: e.zonas ? e.zonas.map((z) => z.humedad?.toFixed(0) + "%").join(" · ") : "", C4: e.clima?.t != null ? `${e.clima.t.toFixed(1)} °C · ${e.clima.hr.toFixed(0)} %` : "", D2: e.zonas ? e.zonas.map((z) => (z.valvula ? "abierta" : "cerrada")).join(" · ") : "" };
       const pw = new THREE.Vector3();
       for (const k of this.etqs) { k.o.getWorldPosition(pw); k.el.classList.toggle("lejos", k.detalle && pw.distanceTo(this.cam.position) > 4.5); }
       for (const k of this.etqs) { const i = k.el.querySelector("i"); const txt = v[k.cod] ?? ""; i.textContent = txt; i.style.cssText = txt ? "font-style:normal;color:#E8B04B;font-family:'JetBrains Mono',monospace;font-size:11px;margin-left:2px" : "display:none"; }

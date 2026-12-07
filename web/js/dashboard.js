@@ -5,6 +5,7 @@ import { Gemelo } from "./gemelo3d.js";
 import { Camara } from "./camara.js";
 import { Sonido } from "./sonido.js";
 import { iniciarFondo } from "./fondo.js";
+import { PRESETS, LIMITES } from "./motorbomba.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -31,6 +32,7 @@ const TXT_ESTADO = {
   obstruccion: ["Obstrucción", "hay corriente pero no caudal", "rojo"],
   motor_caliente: ["Motor caliente", "detenida hasta enfriarse", "rojo"],
   pozo_bajo: ["Pozo bajo", "no hay agua para bombear", "oro"],
+  sin_altura: ["Sin altura suficiente", "la bomba gira, pero a esta velocidad no sube el agua", "rojo"],
 };
 const COLOR = { cian: "#5CC8D6", verde: "#7FB77E", tenue: "#687069", oro: "#E8B04B", rojo: "#E0614B" };
 const AYUDA_MODO = {
@@ -320,7 +322,7 @@ export function iniciarDashboard(modo, fuenteReal) {
       cursor: { points: { size: 7 } }, legend: { show: true },
       scales: { x: { time: opts.tiempo !== false }, ...(opts.escalas || {}) },
       axes: [ejes(opts.ejeX || {}), ...ejesExtra.map((a) => ejes(a))],
-      series: [{}, ...series],
+      series: [{}, ...series], hooks: opts.hooks || {},
     };
     const u = new uPlot(conf, [[], ...series.map(() => [])], cont);
     return { u, ajustar() { const w = cont.clientWidth; if (w) u.setSize({ width: w, height: opts.alto || 230 }); } };
@@ -349,6 +351,82 @@ export function iniciarDashboard(modo, fuenteReal) {
       { label: "X", stroke: "#E0614B", width: 1.6 }, { label: "Y", stroke: "#7FB77E", width: 1.6 }, { label: "Z", stroke: "#5CC8D6", width: 1.6 },
     ], [{ label: "g", size: 44 }], { escalas: { y: { range: (u, mn, mx) => [0, Math.max(0.3, mx * 1.2)] } } }),
   };
+  /* Marcador del punto de operación sobre las curvas del motor y la bomba */
+  const marcador = (fn) => (u) => {
+    const p = fn(); if (!p || p.x == null || p.y == null) return;
+    const r = devicePixelRatio || 1, cx = u.valToPos(p.x, "x", true), cy = u.valToPos(p.y, p.escala || "y", true);
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = u.ctx; c.save();
+    c.beginPath(); c.arc(cx, cy, 11 * r, 0, 2 * Math.PI); c.fillStyle = "rgba(224,97,75,.22)"; c.fill();
+    c.beginPath(); c.arc(cx, cy, 5.5 * r, 0, 2 * Math.PI); c.fillStyle = "#E0614B"; c.fill(); c.lineWidth = 2 * r; c.strokeStyle = "#ECE7DA"; c.stroke();
+    const der = cx > u.bbox.left + u.bbox.width * 0.55;
+    c.font = `${11 * r}px JetBrains Mono, monospace`; c.fillStyle = "#ECE7DA"; c.textAlign = der ? "right" : "left"; c.textBaseline = "bottom";
+    c.fillText(p.txt || "", cx + (der ? -14 : 14) * r, cy - 8 * r);
+    c.restore();
+  };
+  let puntoHQ = null, puntoPWM = null;
+  graficos.hq = crearGrafico($("#grafHQ"), [
+    { label: "Bomba a la velocidad actual (m)", stroke: "#5CC8D6", width: 2.4 },
+    { label: "Bomba a velocidad nominal (m)", stroke: "#5CC8D6", width: 1.3, dash: [6, 5] },
+    { label: "Sistema: Hest + pérdidas (m)", stroke: "#E8B04B", width: 2.2 },
+  ], [{ label: "Altura (m)", size: 48 }], { tiempo: false, alto: 250, ejeX: { label: "Caudal (L/min)", labelSize: 22 }, hooks: { draw: [marcador(() => puntoHQ)] },
+    escalas: { y: { range: (u, mn, mx) => [0, Math.max(1, mx * 1.08)] } } });
+  graficos.pwm = crearGrafico($("#grafPWM"), [
+    { label: "Caudal (L/min)", stroke: "#5CC8D6", width: 2.4, scale: "q", fill: relleno("#5CC8D6") },
+    { label: "Potencia eléctrica (W)", stroke: "#E8B04B", width: 2, scale: "w" },
+    { label: "Presión (kPa)", stroke: "#7FB77E", width: 1.6, dash: [5, 4], scale: "kpa" },
+  ], [{ scale: "q", label: "L/min", size: 46 }, { scale: "w", side: 1, label: "W", size: 44, grid: { show: false } }, { scale: "kpa", show: false }],
+    { tiempo: false, alto: 250, ejeX: { label: "PWM (%)", labelSize: 22 }, hooks: { draw: [marcador(() => puntoPWM)] },
+      escalas: { q: { range: (u, mn, mx) => [0, Math.max(1, mx * 1.1)] }, w: { range: (u, mn, mx) => [0, Math.max(1, mx * 1.1)] }, kpa: { range: (u, mn, mx) => [0, Math.max(1, mx * 1.1)] } } });
+
+  function pintarCurvas() {
+    if (vista !== "bomba" || !e || !fuente.mb) return;
+    const b = e.bomba || {}, on = !!b.on;
+    const w = on && b.rpm > 0 ? b.rpm * Math.PI / 30 : null;
+    const g = fuente.mb.graficas(e.bateria?.v ?? 12.8, (e.agua?.nivel ?? 50) / 100, w);
+    const q = e.agua?.caudal ?? 0;
+    puntoHQ = on ? { x: q, y: q > 0.05 ? b.altura : b.h0, txt: `${q.toFixed(2)} L/min · ${(b.altura ?? 0).toFixed(2)} m` } : null;
+    puntoPWM = on ? { x: b.pwm, y: q, escala: "q", txt: `${(b.rpm ?? 0).toFixed(0)} rpm` } : null;
+    graficos.hq?.u.setData([g.x, g.hAct, g.hMax, g.hSis]);
+    graficos.pwm?.u.setData([g.barrido.pwm, g.barrido.q, g.barrido.pel, g.barrido.presion]);
+  }
+
+  /* ---------------- Motor y bomba: controles ---------------- */
+  const mb = fuente.mb;
+  $("#mbPresets").innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}">${p.nombre}</button>`).join("");
+  $$("[data-mb]").forEach((inp) => { const l = LIMITES[inp.dataset.mb]; if (l && inp.type === "range") { inp.min = l[0]; inp.max = l[1]; inp.step = l[2]; } });
+  function pintarMotor() {
+    const val = { pn: mb.pn, rpm: mb.rpm, pwmMax: mb.pwmMax, d: mb.d, manguera: +(mb.sis.D * 1000).toFixed(1) };
+    $$("[data-mb]").forEach((inp) => {
+      const k = inp.dataset.mb;
+      if (inp.type === "checkbox") inp.checked = !!mb.autoD; else if (document.activeElement !== inp) inp.value = val[k];
+      if (k === "d") inp.disabled = !!mb.autoD;
+    });
+    $$("[data-mbo]").forEach((o) => (o.textContent = val[o.dataset.mbo]));
+    const k = { ra: mb.Ra.toFixed(2), kphi: mb.kphi.toFixed(4), in: mb.In.toFixed(2), iarr: mb.Iarr.toFixed(1), rpm0: (mb.w0 * 30 / Math.PI).toFixed(0) };
+    $$("[data-mbk]").forEach((n) => (n.textContent = k[n.dataset.mbk]));
+    $$("#mbPresets button").forEach((b) => {
+      const p = PRESETS[b.dataset.preset];
+      b.classList.toggle("activo", p.pn === mb.pn && p.rpm === mb.rpm && p.pwmMax === mb.pwmMax && !!p.autoD === !!mb.autoD && (p.autoD || p.d === mb.d) && Math.abs(mb.sis.D - 0.006) < 1e-6);
+    });
+  }
+  let tAvisoMotor;
+  function cambiarMotor(p) {
+    fuente.setMotor(p); pintarMotor();
+    if (modo === "sim") e = fuente.paso(0.001) || e;
+    pintar(); pintarCurvas();
+    clearTimeout(tAvisoMotor);
+    tAvisoMotor = setTimeout(() => aviso(`Motor ${mb.pn} W · ${mb.rpm} rpm · impulsor ${mb.d} mm · PWM máx. ${mb.pwmMax} %`, "agua", 2600), 600);
+  }
+  $$("[data-mb]").forEach((inp) => inp.addEventListener(inp.type === "checkbox" ? "change" : "input", () => {
+    cambiarMotor({ [inp.dataset.mb]: inp.type === "checkbox" ? inp.checked : +inp.value });
+  }));
+  $("#mbPresets").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-preset]"); if (!b) return;
+    Sonido.clic(); const { nombre, ...p } = PRESETS[b.dataset.preset]; cambiarMotor({ ...p, manguera: 6 });
+  });
+  pintarMotor();
+
   let rangoTend = 60;
   $$("#segTend button").forEach((b) => b.addEventListener("click", () => { $$("#segTend button").forEach((x) => x.classList.toggle("activo", x === b)); rangoTend = +b.dataset.r; pintarGraficos(); }));
   const ultimos = (k, n) => hist.ultimos(k, n);
@@ -359,6 +437,7 @@ export function iniciarDashboard(modo, fuenteReal) {
     if (vista === "clima" && graficos.clima) graficos.clima.u.setData([hist.t, hist.ultimos("t", 1e9), hist.ultimos("hr", 1e9)]);
     if (vista === "agua" && graficos.agua && e?.horas) { const h = [...Array(24).keys()]; graficos.agua.u.setData([h, e.horas.in.map((v) => +v.toFixed(2)), e.horas.out.map((v) => +v.toFixed(2))]); }
     if (vista === "bomba" && graficos.vib) graficos.vib.u.setData([vib.t, vib.ultimos("x", 1e9), vib.ultimos("y", 1e9), vib.ultimos("z", 1e9)]);
+    if (vista === "bomba") pintarCurvas();
     if (vista === "general") pintarChispas();
   }
   function pintarChispas() {

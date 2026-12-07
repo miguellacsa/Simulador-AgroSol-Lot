@@ -359,22 +359,63 @@
       <section class="vista" data-vista="bomba">
         <div class="rejilla g-bomba">
           <article class="tarjeta">
-            <header><h2>Motor de la bomba · D1</h2><span class="sutil">12 V sin escobillas</span></header>
+            <header><h2>Motor de la bomba · D1</h2><span class="sutil">motor CC de 12 V · <span data-v="bomba.motor.pn" data-d="0">—</span> W nominales</span></header>
             <dl class="datos-fila d4">
               <div><dt>Estado</dt><dd data-t="bombaTxt">—</dd></div>
               <div><dt>PWM</dt><dd><span data-v="bomba.pwm" data-d="0">—</span> %</dd></div>
+              <div><dt>Velocidad</dt><dd><span data-v="bomba.rpm" data-d="0">—</span> rpm</dd></div>
               <div><dt>Corriente</dt><dd><span data-v="bomba.i" data-d="2">—</span> A</dd></div>
-              <div><dt>Potencia</dt><dd><span data-v="bomba.p" data-d="1">—</span> W</dd></div>
+              <div><dt>Potencia eléctrica</dt><dd><span data-v="bomba.p" data-d="1">—</span> W</dd></div>
+              <div><dt>Par en el eje</dt><dd><span data-v="bomba.par" data-d="4">—</span> N·m</dd></div>
+              <div><dt>Fcem E = kΦω</dt><dd><span data-v="bomba.fcem" data-d="2">—</span> V</dd></div>
+              <div><dt>Carga del motor</dt><dd><span data-v="bomba.carga" data-d="0">—</span> %</dd></div>
               <div><dt>Temperatura</dt><dd><span data-v="bomba.temp" data-d="1">—</span> °C</dd></div>
               <div><dt>Vibración RMS</dt><dd><span data-v="bomba.vib.rms" data-d="3">—</span> g</dd></div>
               <div><dt>Arranques hoy</dt><dd><span data-v="bomba.ciclos" data-d="0">—</span></dd></div>
               <div><dt>Energía usada</dt><dd><span data-v="bomba.wh" data-d="1">—</span> Wh</dd></div>
             </dl>
-            <p class="nota">La velocidad se ajusta con PWM según la energía solar. El tacómetro no se usa: la bomba es sellada y sumergida; su velocidad se deduce del PWM y la corriente.</p>
+            <p class="nota">La bomba es sellada y sumergida, así que no lleva tacómetro: su velocidad se deduce del PWM y de la corriente con ω = (V − I·Ra)/kΦ.</p>
           </article>
           <article class="tarjeta">
             <header><h2>Vibración X · Y · Z</h2><span class="sutil">MPU6050 en el soporte de la bomba</span></header>
             <div class="grafico" id="grafVib"></div>
+          </article>
+          <article class="tarjeta ancho" id="tarjetaMotor">
+            <header><h2>Motor y bomba: cambia los valores y mira el proceso</h2><span class="sutil">modelo físico: motor CC + bomba centrífuga + tubería</span></header>
+            <div class="mb-rejilla">
+              <div class="mb-ctrl">
+                <div class="mb-presets" id="mbPresets"></div>
+                <label class="mb-desliz"><span>Potencia nominal del motor<b><output data-mbo="pn">—</output> W</b></span><input type="range" data-mb="pn"></label>
+                <label class="mb-desliz"><span>Velocidad nominal del motor<b><output data-mbo="rpm">—</output> rpm</b></span><input type="range" data-mb="rpm"></label>
+                <label class="mb-desliz"><span>Velocidad de operación (PWM máximo)<b><output data-mbo="pwmMax">—</output> %</b></span><input type="range" data-mb="pwmMax"></label>
+                <label class="mb-desliz"><span>Diámetro del impulsor<b><output data-mbo="d">—</output> mm</b></span><input type="range" data-mb="d"></label>
+                <label class="mb-check"><input type="checkbox" data-mb="autoD"><span>Ajustar el impulsor a la potencia del motor (70 % de carga)</span></label>
+                <label class="mb-desliz"><span>Manguera de impulsión (diámetro interno)<b><output data-mbo="manguera">—</output> mm</b></span><input type="range" data-mb="manguera"></label>
+                <p class="nota mb-const">Ra = <b data-mbk="ra">—</b> Ω · kΦ = <b data-mbk="kphi">—</b> V·s/rad · I<sub>n</sub> = <b data-mbk="in">—</b> A · I<sub>arranque</sub> = V/Ra = <b data-mbk="iarr">—</b> A · vacío <b data-mbk="rpm0">—</b> rpm</p>
+                <p class="nota solo-real-txt">Con el ESP32 real estos valores no cambian el motor físico: ajustan el modelo con el que se estiman la velocidad, el par y la presión.</p>
+              </div>
+              <div class="mb-res">
+                <dl class="datos-fila d3">
+                  <div class="dest"><dt>Caudal</dt><dd><span data-v="agua.caudal" data-d="2">—</span> L/min</dd></div>
+                  <div class="dest"><dt>Presión de salida</dt><dd><span data-v="agua.presion" data-d="1">—</span> kPa</dd></div>
+                  <div><dt>Altura de la bomba</dt><dd><span data-v="bomba.altura" data-d="2">—</span> m</dd></div>
+                  <div><dt>Altura estática</dt><dd><span data-v="bomba.hEst" data-d="2">—</span> m</dd></div>
+                  <div><dt>Potencia hidráulica ρgQH</dt><dd><span data-v="bomba.pHid" data-d="2">—</span> W</dd></div>
+                  <div><dt>Potencia en el eje</dt><dd><span data-v="bomba.pEje" data-d="2">—</span> W</dd></div>
+                  <div><dt>Eficiencia motor · bomba</dt><dd><span data-v="bomba.etaM" data-d="0">—</span> · <span data-v="bomba.etaB" data-d="0">—</span> %</dd></div>
+                  <div class="dest"><dt>Eficiencia global</dt><dd><span data-v="bomba.etaG" data-d="1">—</span> %</dd></div>
+                  <div class="dest"><dt>Energía por litro</dt><dd><span data-v="bomba.whL" data-d="3">—</span> Wh/L</dd></div>
+                  <div><dt>Velocidad del agua</dt><dd><span data-v="bomba.vAgua" data-d="2">—</span> m/s</dd></div>
+                  <div><dt>Reynolds</dt><dd><span data-v="bomba.re" data-d="0">—</span></dd></div>
+                  <div><dt>Altura máxima a esta velocidad</dt><dd><span data-v="bomba.h0" data-d="2">—</span> m</dd></div>
+                </dl>
+                <div class="mb-graf">
+                  <div><h3>Curva H–Q: bomba frente al sistema</h3><div class="grafico" id="grafHQ"></div></div>
+                  <div><h3>Caudal y potencia según la velocidad (PWM)</h3><div class="grafico" id="grafPWM"></div></div>
+                </div>
+                <p class="nota">El punto de operación es el cruce entre la curva de la bomba y la del sistema. Al bajar la velocidad, la curva de la bomba baja con n² (leyes de afinidad): el caudal cae rápido y, por debajo de cierto PWM, la bomba ya no alcanza la altura del tanque.</p>
+              </div>
+            </div>
           </article>
           <article class="tarjeta ancho">
             <header><h2>Autodiagnóstico</h2><span class="sutil">el sistema compara lo esperado con lo medido</span></header>
@@ -413,6 +454,7 @@
             <div class="hud-cifras">
               <span><small>Panel</small><b><span data-v="panel.p" data-d="1">—</span> W</b></span>
               <span><small>Caudal</small><b><span data-v="agua.caudal" data-d="2">—</span> L/min</b></span>
+              <span><small>Bomba</small><b><span data-v="bomba.rpm" data-d="0">—</span> rpm · <span data-v="agua.presion" data-d="0">—</span> kPa</b></span>
               <span><small>Tanque</small><b><span data-v="agua.nivel" data-d="0">—</span> %</b></span>
               <span><small>Batería</small><b><span data-v="bateria.soc" data-d="0">—</span> %</b></span>
             </div>

@@ -2,15 +2,16 @@
    - Simulador: modelo físico de la maqueta (panel 20 W, MPPT, batería LiFePO4, bomba 12 V con PWM,
      tanque elevado de 5 L, 2 zonas con válvula motorizada, 3 sondas de humedad, BME280, etc.)
    - ESP32 real: lee /api del firmware, que entrega EXACTAMENTE el mismo formato.
-   El dashboard y el gemelo 3D no saben de dónde vienen los datos: sólo leen "estado". */
+   El dashboard y el gemelo 3D no saben de dónde vienen los datos: sólo leen "estado".
+   La bomba D1 usa el modelo físico de motorbomba.js: velocidad, caudal, presión y consumo
+   salen de la potencia, la velocidad y el impulsor que elija el usuario. */
+import { MotorBomba, cargarMotor, guardarMotor } from "./motorbomba.js";
 
 export const CFG = {
   panelWp: 20, vmp: 18.25, imp: 1.10, voc: 22.48,      // A1 · panel monocristalino
   bateriaWh: 76.8,                                     // A3 · LiFePO4 12.8 V 6 Ah
   tanqueL: 5, tanqueAltura: 0.6,                       // D3 · tanque elevado a 60 cm
   pozoL: 10,                                           // D3 · depósito inferior / pozo
-  qBomba: 3.4,                                         // D1 · L/min a la altura de la maqueta
-  iBomba: 1.2,                                         // A con PWM 100 %
   vMinSol: 13.0, batMinBomba: 40,
   flotAlta: 0.92, flotBaja: 0.30,
   latitud: -12.05,                                     // Lima
@@ -82,6 +83,8 @@ export class Simulador {
     this.tMin = 99; this.tMax = -99;
     this.nubeRuido = 1;
     this.t = 0;
+    this.mb = new MotorBomba(cargarMotor());
+    this.op = this.mb.operar({ duty: 0 });
     this.estado = null;
     this.paso(0.01);
   }
@@ -91,6 +94,7 @@ export class Simulador {
   setValvula(z, m) { this.zonaModo[z] = m; }
   limpiarPanel() { this.limpiando = 40; }
   setSeguidor(on) { this.seguidor = on; }
+  setMotor(p) { this.mb.set(p); guardarMotor(this.mb); }
   reset() { this.litrosIn = 0; this.litrosOut = 0; this.whPanel = 0; this.whBomba = 0; this.pico = 0; this.ciclos = 0; }
   /* --- Controles sólo de simulación --- */
   setHora(h) { const d = new Date(this.reloj); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); this.reloj = d; }
@@ -182,25 +186,27 @@ export class Simulador {
     }
     if (quiere && !this.bombaOn) { this.tArranque = this.t; this.ciclos++; }
     this.bombaOn = quiere;
-    const pwmObj = !quiere ? 0 : pMax >= 15 ? 100 : pMax >= 6 ? 60 + (pMax - 6) / 9 * 40 : 70;
-    this.pwm += (pwmObj - this.pwm) * Math.min(1, dt / 1.5);          // arranque suave
+    // PWM según la energía disponible (relativa a la potencia del motor elegido) y limitado por la velocidad de operación
+    const ref = 0.8 * this.mb.pn, tope = this.mb.pwmMax;
+    const pwmSol = pMax >= ref ? 100 : pMax >= ref / 3 ? 60 + (pMax - ref / 3) / (ref * 2 / 3) * 40 : 70;
+    const pwmObj = !quiere ? 0 : this.modo === "on" ? tope : Math.min(tope, pwmSol);
+    this.pwm += (pwmObj - this.pwm) * Math.min(1, dt / 1.5);          // arranque suave (rampa PWM)
     const duty = this.pwm / 100;
     const hayAgua = this.pozoL > 0.25 && !this.fallas.tomaSeca;
-    let q = 0, iB = 0;
-    if (this.bombaOn) {
-      if (!hayAgua) { q = 0; iB = 0.45 * duty; }
-      else if (this.fallas.obstruccion) { q = 0.08; iB = 1.45 * duty; }
-      else { q = CFG.qBomba * Math.pow(duty, 1.3) + ruido(0.03); iB = CFG.iBomba * Math.pow(duty, 1.2) + ruido(0.01); }
-    }
-    q = Math.max(0, q);
-    // Protecciones: 8 s sin caudal -> falla (seco u obstrucción); reintento 60 s
+    const vBus = vBateria(this.soc, false);
+    let op = this.mb.operar({ duty: this.bombaOn ? duty : 0, vBus, nivel, seco: !hayAgua, obstruccion: this.fallas.obstruccion });
+    let q = op.q > 0 ? Math.max(0, op.q + ruido(0.02)) : 0, iB = op.I > 0 ? Math.max(0, op.I + ruido(0.008)) : 0;
+    // Protecciones: 8 s sin caudal -> falla; la corriente dice si es seco, obstrucción o falta de altura. Reintento 60 s
     if (this.bombaOn && this.t - this.tArranque > 8 && q < 0.3) {
-      this.estadoFalla = iB < 0.6 * CFG.iBomba * duty ? "falla_seco" : "obstruccion";
+      const normal = this.mb.operar({ duty, vBus, nivel });
+      this.estadoFalla = iB < 0.55 * normal.I ? "falla_seco" : normal.q < 0.3 ? "sin_altura" : "obstruccion";
       this.fallaHasta = this.t + 60; this.bombaOn = false; this.pwm = 0; q = 0; iB = 0;
-      estado = this.estadoFalla;
+      estado = this.estadoFalla; this.opFalla = op;
+      op = this.mb.operar({ duty: 0, nivel });
     }
-    if (this.bombaOn && pozoPct < 8) { this.bombaOn = false; q = 0; iB = 0; estado = "pozo_bajo"; }
-    this.q = q; this.iBomba = Math.max(0, iB); this.pBomba = 12 * this.iBomba;
+    if (this.bombaOn && pozoPct < 8) { this.bombaOn = false; q = 0; iB = 0; estado = "pozo_bajo"; op = this.mb.operar({ duty: 0, nivel }); }
+    this.op = op;
+    this.q = q; this.iBomba = Math.max(0, iB); this.pBomba = op.V * this.iBomba;
     this.estadoBomba = estado;
 
     /* --- Válvulas y goteo por zona --- */
@@ -255,9 +261,9 @@ export class Simulador {
     this.pico = Math.max(this.pico, pPanel);
 
     /* --- Motor (temperatura y vibración, MPU6050) --- */
-    const tObj = 20 + (this.bombaOn ? (hayAgua ? 9 : 32) * duty : 0);
+    const tObj = this.bombaOn ? this.op.tObjetivo : 20;              // T = Tagua + Rth·(I²Ra + fricción)
     this.tMotor += (tObj - this.tMotor) * Math.min(1, dt / 120);
-    const base = this.bombaOn ? 0.06 + 0.05 * duty : 0.004;
+    const base = this.bombaOn ? 0.03 + 0.08 * (this.op.w / this.mb.wn) ** 2 : 0.004;
     const desb = this.fallas.desbalance && this.bombaOn ? 0.26 : 0;
     this.vib = { x: base + desb + ruido(0.01), y: base * 0.8 + desb * 0.35 + ruido(0.01), z: base * 0.6 + ruido(0.008) };
     this.ph = clamp(this.ph + ruido(0.002) * dt + (6.8 - this.ph) * 0.001 * dt, 5.5, 8);
@@ -285,9 +291,9 @@ export class Simulador {
         limpiando: this.limpiando > 0, recortado: this.recortado },
       bateria: { soc: this.soc, v: vBateria(this.soc, this.pBat > 0.3), p: this.pBat },
       bomba: { on: this.bombaOn, pwm: this.pwm, i: this.iBomba, p: this.pBomba, wh: this.whBomba, temp: this.tMotor,
-        vib: { ...this.vib, rms }, ciclos: this.ciclos },
+        vib: { ...this.vib, rms }, ciclos: this.ciclos, ...resumenMotor(this.mb, this.op) },
       agua: { caudal: this.q, salida: this.qSalida + this.qFuga, litrosIn: this.litrosIn, litrosOut: this.litrosOut,
-        nivel: nivel * 100, litros: this.tanqueL, alta: nivel >= CFG.flotAlta, baja: nivel >= CFG.flotBaja,
+        nivel: nivel * 100, litros: this.tanqueL, presion: this.op.presion, alta: nivel >= CFG.flotAlta, baja: nivel >= CFG.flotBaja,
         pozo: this.pozoL / CFG.pozoL * 100, ph: this.ph, llenoEn },
       zonas, sondas: [...this.humedad],
       clima: { t: this.tAire, hr: this.hr, p: this.pres, tSuelo: this.tSuelo, eto: etoHoy, etoInst: this.etoInst,
@@ -306,9 +312,22 @@ export class Simulador {
 /* ================================================================
    DIAGNÓSTICO (mismas reglas que el firmware)
    ================================================================ */
+/* Valores del motor y la bomba que se muestran en el tablero */
+export function resumenMotor(mb, op) {
+  return {
+    rpm: op.rpm, par: op.T, fcem: op.E, vAplicada: op.V, pEje: op.Peje, pHid: op.Phid,
+    etaM: op.etaM * 100, etaB: op.etaB * 100, etaG: op.etaG * 100, whL: op.whL, presion: op.presion, altura: op.H, hEst: op.hEst,
+    hf: op.hf, vAgua: op.vAgua, re: op.re, h0: op.H0, carga: op.Pel / mb.pn * 100,
+    motor: { pn: mb.pn, rpm: mb.rpm, d: mb.d, pwmMax: mb.pwmMax, autoD: !!mb.autoD, manguera: mb.sis.D * 1000,
+      ra: mb.Ra, kphi: mb.kphi, iarr: mb.Iarr, in: mb.In, rpm0: mb.w0 * 30 / Math.PI },
+  };
+}
+
 export function diagnosticar(e, fugaDetectada = 0) {
   const d = [];
   const p = e.panel, b = e.bomba, a = e.agua;
+  if (e.estado === "sin_altura") d.push({ id: "altura", nivel: "critico", titulo: "La bomba no alcanza la altura", texto: `A esta velocidad la bomba sólo levanta ${(b.h0 ?? 0).toFixed(2)} m y el tanque pide ${(b.hEst ?? 0).toFixed(2)} m. Suba la velocidad (PWM) o use una bomba de más capacidad.` });
+  if (b.carga != null && b.on && b.carga > 110) d.push({ id: "sobrecarga", nivel: "aviso", titulo: "Motor sobrecargado", texto: `La bomba pide ${b.p?.toFixed(1)} W a un motor de ${b.motor?.pn} W (${b.carga.toFixed(0)} %). Se calentará más de lo normal.` });
   if (e.estado === "falla_seco") d.push({ id: "seco", nivel: "critico", titulo: "Bomba girando sin agua", texto: "Se apagó sola para protegerse. Revise el pozo o la toma; reintenta en 60 s." });
   if (e.estado === "obstruccion") d.push({ id: "obs", nivel: "critico", titulo: "Posible obstrucción", texto: "La bomba consume corriente normal pero no hay caudal. Revise el filtro y la manguera." });
   if (e.estado === "motor_caliente") d.push({ id: "temp", nivel: "critico", titulo: "Motor sobrecalentado", texto: `La bomba llegó a ${b.temp?.toFixed(0)} °C. Se detuvo hasta enfriarse.` });
@@ -340,7 +359,9 @@ export class FuenteESP32 {
     this.fallos = 0;
     this.conectado = false;
     this._horaEnviada = false;
+    this.mb = new MotorBomba(cargarMotor());
   }
+  setMotor(p) { this.mb.set(p); guardarMotor(this.mb); }
   async _get(ruta, ms = 2500) {
     const c = new AbortController(); const id = setTimeout(() => c.abort(), ms);
     try {
@@ -367,6 +388,14 @@ export class FuenteESP32 {
       d.hora = new Date();
       const s = posicionSol(d.hora);
       d.sol = { ...(d.sol || {}), elev: s.elev, azim: s.azim };
+      // Velocidad, par y presión estimados sin sensor: ω = (V − I·Ra)/kΦ con los datos del INA219 y del caudalímetro
+      if (d.bomba && d.bomba.i != null && d.bomba.rpm == null) {
+        const est = this.mb.estimar({ duty: (d.bomba.pwm ?? 0) / 100, vBus: d.bateria?.v ?? 12.8, i: d.bomba.on ? d.bomba.i : 0, q: d.agua?.caudal });
+        const op = { ...this.mb.operar({ duty: 0 }), rpm: est.rpm, T: est.T, E: est.E, V: (d.bomba.pwm ?? 0) / 100 * (d.bateria?.v ?? 12.8), Phid: est.Phid, Pel: est.Pel, presion: est.presion, H: est.H,
+          etaG: est.Pel > 0 ? est.Phid / est.Pel : 0, whL: d.agua?.caudal > 0.05 ? est.Pel / (d.agua.caudal * 60) : null };
+        Object.assign(d.bomba, resumenMotor(this.mb, op));
+        d.agua = { ...(d.agua || {}), presion: est.presion };
+      }
       if (!d.diag) d.diag = diagnosticar(d);
       this.estado = d;
       return d;
