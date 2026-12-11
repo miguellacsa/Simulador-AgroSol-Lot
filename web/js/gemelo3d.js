@@ -42,9 +42,10 @@ function texPasto() {
   });
 }
 function texPanel() {
-  return lienzo(512, 1024, (x, w, h) => {
+  // Formato horizontal (apaisado): 9 columnas × 4 filas = 36 celdas, igual que el marco 1.32 × 0.66 m
+  return lienzo(1024, 512, (x, w, h) => {
     x.fillStyle = "#c9ced4"; x.fillRect(0, 0, w, h);
-    const cols = 4, filas = 9, m = 14, g = 6;
+    const cols = 9, filas = 4, m = 14, g = 6;
     const cw = (w - m * 2 - g * (cols - 1)) / cols, ch = (h - m * 2 - g * (filas - 1)) / filas;
     for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) {
       const px = m + c * (cw + g), py = m + f * (ch + g);
@@ -315,7 +316,7 @@ export class Gemelo {
     const P = this.panel = new THREE.Group(); inclinacion.add(P);
     const marco = caja(1.32, 0.04, 0.66, this.M.alu, 0, 0.03, 0); P.add(marco);
     const vidrio = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.62), this.M.vidrioPanel);
-    vidrio.rotation.x = -Math.PI / 2; vidrio.rotation.z = Math.PI / 2; vidrio.position.y = 0.052; vidrio.receiveShadow = true;
+    vidrio.rotation.x = -Math.PI / 2; vidrio.position.y = 0.052; vidrio.receiveShadow = true; // horizontal: alineado con el marco (sin giro en Z)
     this.M.vidrioPanel.map.rotation = 0; P.add(vidrio);
     // Suciedad
     this.polvo = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.62), new THREE.MeshStandardMaterial({ map: tex(lienzo(256, 128, (x) => { for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${150 + Math.random() * 40},${125 + Math.random() * 30},${90},${Math.random() * 0.5})`; x.beginPath(); x.arc(Math.random() * 256, Math.random() * 128, Math.random() * 2.4, 0, 7); x.fill(); } }), 1), transparent: true, opacity: 0, roughness: 1, depthWrite: false }));
